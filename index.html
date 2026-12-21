@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#19392f">
+  <title>My Calendar</title>
+  <link rel="icon" href="./calendar.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to calendar</a>
+  <header class="top">
+    <div class="top-inner">
+      <a class="brand" href="./" aria-label="My Calendar home">
+        <img src="./calendar.svg" alt="" width="38" height="38"> My Calendar
+      </a>
+      <button id="zone" type="button" class="zone-button"></button>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <div class="intro">
+      <div>
+        <h1>Family calendar</h1>
+        <p id="today-label"></p>
+      </div>
+      <button id="add-event" type="button" class="primary"></button>
+    </div>
+    <p id="problem" class="problem" role="alert" hidden></p>
+    <div class="layout">
+      <aside id="sidebar" aria-label="Calendar navigation and sources"></aside>
+      <section class="calendar" aria-label="Family schedule">
+        <div id="navigation"></div>
+        <div id="schedule"></div>
+      </section>
+    </div>
+  </main>
+  <p id="notice" class="notice" role="status"></p>
+  <dialog id="editor" aria-labelledby="editor-heading">
+    <form id="event-form">
+      <div class="dialog-heading">
+        <h2 id="editor-heading"></h2>
+        <button type="button" class="icon-button" data-close aria-label="Close event editor"></button>
+      </div>
+      <label>Event title<input name="title" required maxlength="120" placeholder="e.g. Piano lesson" autofocus></label>
+      <label class="checkbox"><input name="allDay" type="checkbox"> All-day event</label>
+      <div class="field-grid">
+        <label><span id="date-label">Date</span><input name="date" type="date" required></label>
+        <label class="timed">Start time<input name="start" type="time" required></label>
+        <label class="timed">End date<input name="endDate" type="date" required></label>
+        <label class="timed">End time<input name="end" type="time" required></label>
+      </div>
+      <p id="editor-zone" class="muted"></p>
+      <p class="form-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button id="remove-event" class="danger" type="button">Remove event</button>
+        <button type="button" class="secondary" data-close>Cancel</button>
+        <button type="submit" class="primary">Save event</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="remove-dialog" aria-labelledby="remove-heading">
+    <form method="dialog">
+      <h2 id="remove-heading">Remove this event?</h2>
+      <p id="remove-message"></p>
+      <div class="dialog-actions">
+        <button value="cancel" class="secondary" autofocus>Keep event</button>
+        <button value="remove" class="danger-fill">Remove event</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="zone-dialog" aria-labelledby="zone-heading">
+    <form id="zone-form">
+      <div class="dialog-heading">
+        <h2 id="zone-heading">Household time zone</h2>
+        <button type="button" class="icon-button" data-close aria-label="Close time zone settings"></button>
+      </div>
+      <p>Used for Today and for displaying timed events. All-day events keep their date.</p>
+      <label>Time zone<input name="timeZone" list="zone-options" placeholder="e.g. America/Chicago" required autofocus></label>
+      <datalist id="zone-options"></datalist>
+      <p class="form-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="secondary" data-close>Cancel</button>
+        <button type="submit" class="primary">Save time zone</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
