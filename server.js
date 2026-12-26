@@ -12,7 +12,7 @@ const types = {
   ".woff2": "font/woff2",
 };
 const publicFiles = new Set([
-  "index.html", "styles.css", "app.js", "calendar-v1.js", "dates.js",
+  "index.html", "styles.css", "app.js", "calendar-v1.js", "lists-model.js", "dates.js",
   "storage.js", "fixtures.js", "config.js", "icons.js", "calendar.svg",
   "nunito.woff2",
 ]);

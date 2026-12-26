@@ -1,6 +1,7 @@
 import {
   calendarLink, eventLink, eventsForDate, FAMILY_SOURCE, itemKey, readProjection,
 } from "./calendar-v1.js";
+import { calendarChores, calendarLists, createState, familyStorageKey, migrateState, useFamily } from "./lists-model.js";
 import { config } from "./config.js";
 import {
   deviceZone, formatDate, formatTime, formatTimeRange, isDate, isZone, monthShift, shift, todayIn,
@@ -13,6 +14,8 @@ import { FAMILY_STORAGE_KEY, readFamilyEvents, updateFamilyEvents } from "./stor
 const $ = (selector) => document.querySelector(selector);
 const base = new URL("./", location.href);
 const zoneKey = "my-calendar:household-zone:v1";
+const listsKey = "my-lists.v1";
+const listsUrl = new URL(base.pathname === "/calendar/" ? "../lists/" : "../my-lists/", base).href;
 const fixtureKey = "my-calendar:fixture-anchor:v1";
 const sources = new Map([
   [FAMILY_SOURCE, { label: "Family events", badge: "Family", color: "family", icon: "family" }],
@@ -43,6 +46,8 @@ let month = today.slice(0, 7);
 let view = "day";
 let family = [];
 let companions = [];
+let localLists;
+let scheduledForDate = () => [];
 let activeEvent;
 let editorZone;
 let opener = null;
@@ -53,7 +58,12 @@ let noticeTimer;
 
 const pretty = (date) => formatDate(date, { weekday: "long", month: "long", day: "numeric" });
 const monthLabel = (value) => formatDate(value + "-01", { month: "long", year: "numeric" });
-const deriveItems = () => [...family, ...companions].filter((item) => !hiddenSources.has(item.sourceApp));
+function deriveItems() {
+  const start = view === "week" ? weekStart(selected) : selected;
+  const dates = view === "week" ? Array.from({ length: 7 }, (_, index) => shift(start, index)) : [start];
+  const scheduled = hiddenSources.has("my-lists") ? [] : dates.flatMap(scheduledForDate);
+  return [...family, ...companions, ...scheduled].filter((item) => !hiddenSources.has(item.sourceApp));
+}
 
 function syncClock() {
   today = todayIn(zone);
@@ -119,7 +129,7 @@ function renderSidebar() {
           action: "source", value: id, type: "filter", current: 'aria-pressed="' + !hiddenSources.has(id) + '"',
         });
       }).join("")}
-      ${!config.projectionUrl ? '<p class="fixture-note">Companion events are sample data.</p>' : ""}
+      ${!config.projectionUrl ? '<p class="fixture-note"> ${localLists ? "Meals and workouts are samples. My Lists uses this browser." : "Companion events are sample data."}</p>' : ""}
     </section>`;
 }
 
@@ -490,6 +500,22 @@ async function loadCompanions(anchor) {
     const { items } = readProjection(projection);
     if (items.some((item) => item.sourceApp === FAMILY_SOURCE)) throw new Error("Unexpected source.");
     companions = items;
+    if (!config.projectionUrl) {
+      scheduledForDate = () => [];
+      localLists = null;
+      const raw = localStorage.getItem(listsKey);
+      const roster = localStorage.getItem(familyStorageKey);
+      if (raw || roster) {
+        companions = items.filter(item => item.sourceApp !== "my-lists");
+        localLists = useFamily(raw ? migrateState(JSON.parse(raw)) : createState(), JSON.parse(roster));
+        const chores = calendarChores(localLists).map(({ id, title, date }) => ({
+          id: id.slice("my-lists:".length), sourceApp: "my-lists", title, date, kind: "all-day", sourceUrl: listsUrl,
+        }));
+        companions.push(...readProjection({ version: 1, items: chores }).items);
+        scheduledForDate = date => calendarLists(localLists, date, listsUrl);
+      }
+    }
+    companionProblem = "";
   } catch {
     companionProblem = "Companion events could not be loaded. Family events are still available.";
   }
@@ -497,6 +523,9 @@ async function loadCompanions(anchor) {
 }
 
 window.addEventListener("storage", (event) => {
+  if (!config.projectionUrl && [listsKey, familyStorageKey, null].includes(event.key)) {
+    void loadCompanions(anchor);
+  }
   if (event.key === FAMILY_STORAGE_KEY || event.key === null) {
     loadFamily();
     render();

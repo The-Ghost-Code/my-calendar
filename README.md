@@ -14,7 +14,7 @@ Open [My Calendar](http://127.0.0.1:4176/). The app also runs on static hosting 
 
 The household time zone defaults to the device zone and can be changed from the top bar. Timed events display in the household zone and open for editing in the zone in which they were saved. All-day events stay on their assigned dates. Use separate start and end dates for overnight events.
 
-My Kitchen meals, My Lists chores, and My Fitness workouts are fictional projections. Selecting a companion event opens its supplied source link in a new tab. Sample links open the companion apps because the fictional items have no live records. My Calendar never reads the companion apps' local data.
+My Calendar shows scheduled personal lists and explicitly dated chores from My Lists on the same origin and browser profile. Each scheduled list appears once per matching day. Open the event to check off that day’s list in My Lists. A fresh browser starts with sample companion events. Kitchen meals and Fitness workouts use samples in the standalone preview. A configured feed replaces the local companion projection.
 
 ## Integration
 
