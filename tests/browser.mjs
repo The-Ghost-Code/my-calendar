@@ -40,6 +40,19 @@ try {
     assert.equal(popup.url(), kitchenUrl);
     await popup.close();
 
+    await page.getByRole("button", { name: "Month", exact: true }).tap();
+    const busy = page.locator('.month-day[data-value="2026-12-21"]');
+    await busy.waitFor();
+    assert.equal(await busy.locator(".source-dot").count(), 4);
+    assert.equal(await page.locator('.month-day[data-value="2026-12-26"] .source-dot').count(), 0);
+    await assertNoHorizontalScroll(page);
+    await capture(page, width + "-month");
+    await page.locator('[data-action="source"][data-value="my-lists"]').tap();
+    assert.equal(await busy.locator(".lists").count(), 0);
+    await page.locator('[data-action="source"][data-value="my-lists"]').tap();
+    await page.locator('.month-day[data-value="2026-12-22"]').tap();
+    await page.getByText("Take out recycling").waitFor();
+    await page.getByRole("button", { name: "Today", exact: true }).tap();
     await page.getByRole("button", { name: "Week", exact: true }).tap();
     await page.getByRole("heading", { name: "Dec 21 – Dec 27, 2026" }).waitFor();
     await assertNoHorizontalScroll(page);
@@ -55,6 +68,8 @@ try {
     await editor.waitFor();
     assert.equal(await page.getByRole("textbox", { name: "Event title" }).evaluate((node) => node === document.activeElement), true);
     await editor.getByLabel("Event title").fill("QA overnight");
+    await editor.getByLabel("Category (optional)").selectOption({ label: "Add a category…" });
+    await editor.getByLabel("New category").fill("Music lessons");
     await editor.getByLabel("Start time").fill("23:45");
     await editor.getByLabel("End time").fill("00:15");
     await editor.getByRole("button", { name: "Save event" }).tap();
@@ -69,6 +84,7 @@ try {
     await page.getByRole("button", { name: "Edit QA overnight" }).tap();
     const edit = page.getByRole("dialog", { name: "Edit event" });
     assert.equal(await edit.getByLabel("Start time").inputValue(), "23:45");
+    assert.equal(await edit.getByLabel("Category (optional)").inputValue(), "Music lessons");
     assert.equal(await edit.getByLabel("End date").inputValue(), "2026-12-22");
     await edit.getByLabel("Event title").fill("QA birthday");
     await edit.getByLabel("All-day event").check();
@@ -106,7 +122,12 @@ try {
 
     await page.getByRole("button", { name: /Household time zone/ }).tap();
     const zone = page.getByRole("dialog", { name: "Household time zone" });
-    await zone.getByLabel("Time zone", { exact: true }).fill("Pacific/Auckland");
+    const dropdown = zone.getByRole("combobox", { name: "Time zone", exact: true });
+    await dropdown.selectOption("America/Los_Angeles");
+    assert.match(await dropdown.locator("option:checked").textContent(), /Pacific Time · Oregon/);
+    await dropdown.selectOption("America/Boise");
+    assert.match(await dropdown.locator("option:checked").textContent(), /Ontario, Oregon/);
+    await dropdown.selectOption("Pacific/Auckland");
     await zone.getByRole("button", { name: "Save time zone" }).tap();
     await page.getByText("Today · Tuesday, December 22").waitFor();
     await page.goto(base + "?date=2026-12-21&view=day");

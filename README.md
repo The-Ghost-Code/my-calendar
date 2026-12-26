@@ -1,6 +1,6 @@
 # My Calendar
 
-A standalone family calendar with day and week views for phones and kitchen touchscreens. Add, edit, and remove timed and all-day family events. The date strip, month picker, and **Today** button navigate the schedule. Calendar filters show or hide individual sources.
+A standalone family calendar with day, week, and month views for phones and kitchen touchscreens. Add, edit, and remove timed and all-day family events. The date strip, month picker, and **Today** button navigate the schedule. Calendar filters show or hide individual sources. Each colored dot marks a source on that date. Tap a month date to open the full day. Choose a category or add a custom one when editing a family event. Custom categories are available while an event uses them.
 
 ## Run locally
 

@@ -23,6 +23,18 @@ const sources = new Map([
   ["my-lists", { label: "My Lists", color: "lists", icon: "lists" }],
   ["my-fitness", { label: "My Fitness", color: "fitness", icon: "fitness" }],
 ]);
+const zoneLabels = new Map([
+  ["America/Los_Angeles", "Pacific Time · Oregon, Los Angeles"],
+  ["America/Boise", "Mountain Time · Ontario, Oregon and Boise"],
+  ["America/Denver", "Mountain Time · Denver"],
+  ["America/Phoenix", "Arizona · Phoenix"],
+  ["America/Chicago", "Central Time · Chicago"],
+  ["America/New_York", "Eastern Time · New York"],
+  ["America/Anchorage", "Alaska · Anchorage"],
+  ["Pacific/Honolulu", "Hawaii · Honolulu"],
+  ["UTC", "UTC"],
+]);
+const defaultCategories = ["Appointment", "Birthday", "Family", "Health", "School", "Sports", "Travel", "Work"];
 const sourceInfo = (id) => sources.get(id) ?? { label: id, color: "linked", icon: "calendar" };
 const editor = $("#editor");
 const form = $("#event-form");
@@ -58,17 +70,24 @@ let noticeTimer;
 
 const pretty = (date) => formatDate(date, { weekday: "long", month: "long", day: "numeric" });
 const monthLabel = (value) => formatDate(value + "-01", { month: "long", year: "numeric" });
+function monthDates() {
+  const start = weekStart(month + "-01");
+  return Array.from({ length: 42 }, (_, index) => shift(start, index));
+}
+
 function deriveItems() {
   const start = view === "week" ? weekStart(selected) : selected;
   const dates = view === "week" ? Array.from({ length: 7 }, (_, index) => shift(start, index)) : [start];
-  const scheduled = hiddenSources.has("my-lists") ? [] : dates.flatMap(scheduledForDate);
+  const visibleDates = new Set([...monthDates(), ...dates]);
+  const scheduled = hiddenSources.has("my-lists") ? [] : [...visibleDates].flatMap(scheduledForDate);
   return [...family, ...companions, ...scheduled].filter((item) => !hiddenSources.has(item.sourceApp));
 }
 
 function syncClock() {
   today = todayIn(zone);
   $("#today-label").textContent = "Today · " + pretty(today);
-  $("#zone").innerHTML = icon("clock") + "<span>" + html(zone.replaceAll("_", " ")) + "</span>" + icon("down");
+  const label = zoneLabels.get(zone)?.split(" · ")[0] ?? zone.replaceAll("_", " ");
+  $("#zone").innerHTML = icon("clock") + "<span>" + html(label) + "</span>" + icon("down");
   $("#zone").setAttribute("aria-label", "Household time zone, " + zone);
 }
 
@@ -79,7 +98,7 @@ function readRoute() {
   selected = isDate(date) ? date : today;
   if (event) selected = event.kind === "all-day" ? event.date : todayIn(zone, new Date(event.start));
   month = selected.slice(0, 7);
-  view = params.get("view") === "week" ? "week" : "day";
+  view = ["week", "month"].includes(params.get("view")) ? params.get("view") : "day";
   return event;
 }
 
@@ -99,12 +118,31 @@ function button(label, options) {
     (symbol ? icon(symbol) : "") + label + "</button>";
 }
 
-function renderSidebar() {
-  const firstDate = weekStart(month + "-01");
-  const days = Array.from({ length: 42 }, (_, index) => shift(firstDate, index));
+function monthGrid(items, fullSize) {
+  const weekdays = fullSize ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] : ["M", "T", "W", "T", "F", "S", "S"];
+  const cells = monthDates().map((date) => {
+    const day = eventsForDate(items, date, zone);
+    const bySource = [...new Set(day.map((item) => item.sourceApp))];
+    const markers = bySource.map((id) => '<span class="source-dot ' + sourceInfo(id).color + '"></span>').join("");
+    const count = day.length + (day.length === 1 ? " event" : " events");
+    const details = day.length ? count + ", " + bySource.map((id) => sourceInfo(id).label).join(", ") : "No events";
+    const preview = fullSize ? day.slice(0, 2).map((item) =>
+      '<span class="month-preview ' + sourceInfo(item.sourceApp).color + '">' + html(item.title) + "</span>").join("") : "";
+    const more = fullSize && day.length > 2 ? '<span class="month-more">+' + (day.length - 2) + " more</span>" : "";
+    return button('<span class="date-number">' + Number(date.slice(-2)) + '</span><span class="markers">' + markers + "</span>" + preview + more, {
+      action: fullSize ? "open-day" : "pick", value: date, title: pretty(date) + ", " + details,
+      current: 'aria-pressed="' + (date === selected) + '"' + (date === today ? ' aria-current="date"' : ""),
+      type: (fullSize ? "month-day" : "mini-day") + (date.startsWith(month) ? "" : " extra") + (day.length ? " busy" : ""),
+    });
+  });
+  return '<div class="' + (fullSize ? "month-grid" : "mini-grid") + '">' +
+    weekdays.map((day) => '<span aria-hidden="true">' + day + "</span>").join("") + cells.join("") + "</div>";
+}
+
+function renderSidebar(items) {
   const sourceIds = [...new Set([...sources.keys(), ...companions.map((item) => item.sourceApp)])];
   $("#sidebar").innerHTML = `
-    <section class="panel mini" aria-label="Month picker">
+    <section class="panel mini" aria-label="Month picker" ${view === "month" ? "hidden" : ""}>
       <div class="mini-heading">
         <h2>${html(monthLabel(month))}</h2>
         <div class="mini-arrows">
@@ -112,14 +150,7 @@ function renderSidebar() {
           ${button("", { action: "month-forward", type: "icon-button", title: "Next month", symbol: "right" })}
         </div>
       </div>
-      <div class="mini-grid">
-        ${["M", "T", "W", "T", "F", "S", "S"].map((day) => '<span aria-hidden="true">' + day + "</span>").join("")}
-        ${days.map((date) => button(Number(date.slice(-2)), {
-          action: "pick", value: date, title: pretty(date),
-          current: 'aria-pressed="' + (date === selected) + '"' + (date === today ? ' aria-current="date"' : ""),
-          type: date.startsWith(month) ? "mini-day" : "mini-day extra",
-        })).join("")}
-      </div>
+      ${view === "month" ? "" : monthGrid(items, false)}
     </section>
     <section class="panel sources" aria-labelledby="sources-heading">
       <h2 id="sources-heading">Calendars</h2>
@@ -129,7 +160,7 @@ function renderSidebar() {
           action: "source", value: id, type: "filter", current: 'aria-pressed="' + !hiddenSources.has(id) + '"',
         });
       }).join("")}
-      ${!config.projectionUrl ? '<p class="fixture-note"> ${localLists ? "Meals and workouts are samples. My Lists uses this browser." : "Companion events are sample data."}</p>' : ""}
+      ${!config.projectionUrl ? `<p class="fixture-note">${localLists ? "Meals and workouts are samples. My Lists uses this browser." : "Companion events are sample data."}</p>` : ""}
     </section>`;
 }
 
@@ -153,12 +184,12 @@ function renderNavigation() {
         ${button("Today", { action: "today", type: "secondary today-button" })}
       </div>
       <div class="view-switch" role="group" aria-label="Calendar view">
-        ${["day", "week"].map((mode) => button(mode === "day" ? "Day" : "Week", {
-          action: "view", value: mode, symbol: mode, current: 'aria-pressed="' + (view === mode) + '"',
+        ${["day", "week", "month"].map((mode) => button(mode[0].toUpperCase() + mode.slice(1), {
+          action: "view", value: mode, symbol: mode === "month" ? "calendar" : mode, current: 'aria-pressed="' + (view === mode) + '"',
         })).join("")}
       </div>
     </div>
-    <div class="week-strip" aria-label="Days of the selected week">
+    <div class="week-strip" aria-label="Days of the selected week" ${view === "month" ? "hidden" : ""}>
       ${dates.map((date) => button(
         "<span>" + html(formatDate(date, { weekday: "short" })) + "</span><strong>" + Number(date.slice(-2)) + "</strong>",
         {
@@ -188,7 +219,8 @@ function eventRow(item, date, compact = false) {
   const contents = `
     ${compact ? '<span class="compact-time">' + timeLabel(item, date, true) + "</span>" : '<span class="event-icon">' + icon(source.icon) + "</span>"}
     <strong>${html(item.title)}</strong>
-    <span class="badge">${html(source.badge ?? source.label)}</span>
+    <span class="event-tags"><span class="badge">${html(source.badge ?? source.label)}</span>
+      ${item.category ? '<span class="category">' + html(item.category) + "</span>" : ""}</span>
     <span class="event-action">${icon(external ? "external" : "edit")}</span>`;
   const className = "event-card " + source.color;
   const card = external
@@ -198,8 +230,13 @@ function eventRow(item, date, compact = false) {
   return '<li class="event-row"><span class="time-label">' + timeLabel(item, date, false) + "</span>" + card + "</li>";
 }
 
-function renderSchedule() {
-  const items = deriveItems();
+function renderSchedule(items) {
+  if (view === "month") {
+    $("#schedule").innerHTML = `
+      <div class="schedule-heading"><h2>${html(monthLabel(month))}</h2></div>
+      ${monthGrid(items, true)}`;
+    return;
+  }
   if (view === "week") {
     const start = weekStart(selected);
     const days = Array.from({ length: 7 }, (_, index) => shift(start, index));
@@ -243,9 +280,11 @@ function render() {
   $("#problem").hidden = !problems.length;
   $("#problem").textContent = problems.join(" ");
   $(".layout").classList.toggle("is-week", view === "week");
-  renderSidebar();
+  $(".layout").classList.toggle("is-month", view === "month");
+  const items = deriveItems();
+  renderSidebar(items);
   renderNavigation();
-  renderSchedule();
+  renderSchedule(items);
   if (root) {
     const replacement = [...root.querySelectorAll("[data-action]")].find((element) =>
       element.dataset.action === focused.dataset.action && element.dataset.value === focused.dataset.value);
@@ -275,6 +314,13 @@ function syncFields() {
   $("#editor-zone").textContent = "Times in " + editorZone.replaceAll("_", " ");
 }
 
+function syncCategory() {
+  const custom = fields.category.selectedIndex === fields.category.length - 1;
+  $("#custom-category").hidden = !custom;
+  fields.customCategory.disabled = !custom;
+  fields.customCategory.required = custom;
+}
+
 function showEditor(event, trigger = document.activeElement) {
   activeEvent = event;
   opener = trigger;
@@ -284,6 +330,15 @@ function showEditor(event, trigger = document.activeElement) {
   const end = timed ? wallFields(event.end, editorZone) : { date: start.date, time: "10:00" };
   $("#editor-heading").textContent = event ? "Edit event" : "Add event";
   fields.title.value = event?.title ?? "";
+  const categories = [...new Set([...defaultCategories, ...family.map((item) => item.category).filter(Boolean)])];
+  fields.category.replaceChildren(
+    new Option("No category", ""),
+    ...categories.sort((a, b) => a.localeCompare(b)).map((name) => new Option(name, name)),
+    new Option("Add a category…", ""),
+  );
+  fields.category.value = event?.category ?? "";
+  fields.customCategory.value = "";
+  syncCategory();
   fields.allDay.checked = event?.kind === "all-day";
   fields.date.value = start.date;
   fields.start.value = start.time;
@@ -316,6 +371,9 @@ form.addEventListener("submit", async (event) => {
     const title = fields.title.value.trim();
     if (!title) throw new Error("Enter an event title.");
     const item = { id, title, sourceApp: FAMILY_SOURCE, sourceUrl: eventLink(base, id) };
+    const category = fields.customCategory.disabled ? fields.category.value : fields.customCategory.value.trim();
+    if (!fields.customCategory.disabled && !category) throw new Error("Enter a category name.");
+    if (category) item.category = category;
     if (fields.allDay.checked) {
       Object.assign(item, { kind: "all-day", date: fields.date.value });
     } else {
@@ -358,6 +416,10 @@ fields.date.addEventListener("change", () => {
   if (!activeEvent || fields.endDate.value < fields.date.value) fields.endDate.value = fields.date.value;
 });
 fields.allDay.addEventListener("change", syncFields);
+fields.category.addEventListener("change", () => {
+  syncCategory();
+  if (!fields.customCategory.disabled) fields.customCategory.focus();
+});
 form.addEventListener("input", () => errorFor(form, ""));
 editor.addEventListener("cancel", (event) => {
   event.preventDefault();
@@ -392,9 +454,21 @@ $("#remove-dialog").addEventListener("close", async (event) => {
   }
 });
 
-$("#zone-options").innerHTML = ["UTC", ...Intl.supportedValuesOf("timeZone")].map((value) =>
-  '<option value="' + html(value) + '"></option>').join("");
+function populateZones() {
+  const select = zoneForm.elements.timeZone;
+  const common = document.createElement("optgroup");
+  common.label = "United States and UTC";
+  for (const [value, label] of zoneLabels) common.append(new Option(label, value));
+  const other = document.createElement("optgroup");
+  other.label = "Other time zones";
+  const zones = new Set([zone, ...Intl.supportedValuesOf("timeZone")]);
+  for (const value of [...zones].sort()) {
+    if (!zoneLabels.has(value)) other.append(new Option(value.replaceAll("_", " "), value));
+  }
+  select.replaceChildren(common, other);
+}
 $("#zone").addEventListener("click", () => {
+  populateZones();
   zoneForm.elements.timeZone.value = zone;
   errorFor(zoneForm, "");
   $("#zone-dialog").showModal();
@@ -438,13 +512,25 @@ $("#main").addEventListener("click", (event) => {
   if (!control) return;
   const { action, value } = control.dataset;
   switch (action) {
-    case "prev": navigate(shift(selected, view === "week" ? -7 : -1)); break;
-    case "next": navigate(shift(selected, view === "week" ? 7 : 1)); break;
+    case "prev":
+    case "next": {
+      const step = action === "prev" ? -1 : 1;
+      if (view === "month") {
+        const target = monthShift(month, step);
+        const lastDay = shift(monthShift(target, 1) + "-01", -1).slice(-2);
+        navigate(target + "-" + (selected.slice(-2) > lastDay ? lastDay : selected.slice(-2)));
+      } else navigate(shift(selected, step * (view === "week" ? 7 : 1)));
+      break;
+    }
     case "today": navigate(todayIn(zone)); break;
     case "view": navigate(selected, value); break;
-    case "pick":
+    case "pick": navigate(value, "day"); break;
     case "select-date": navigate(value); break;
-    case "open-day": navigate(value, "day"); $("#schedule h2").setAttribute("tabindex", "-1"); $("#schedule h2").focus(); break;
+    case "open-day":
+      navigate(value, "day");
+      $("#schedule h2").setAttribute("tabindex", "-1");
+      $("#schedule h2").focus();
+      break;
     case "month-back":
     case "month-forward":
       month = monthShift(month, action === "month-back" ? -1 : 1);
@@ -525,6 +611,10 @@ async function loadCompanions(anchor) {
 window.addEventListener("storage", (event) => {
   if (!config.projectionUrl && [listsKey, familyStorageKey, null].includes(event.key)) {
     void loadCompanions(anchor);
+  }
+  if (event.key === zoneKey) {
+    zone = isZone(event.newValue) ? event.newValue : deviceZone();
+    render();
   }
   if (event.key === FAMILY_STORAGE_KEY || event.key === null) {
     loadFamily();

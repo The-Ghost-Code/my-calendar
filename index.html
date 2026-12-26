@@ -44,6 +44,8 @@
         <button type="button" class="icon-button" data-close aria-label="Close event editor"></button>
       </div>
       <label>Event title<input name="title" required maxlength="120" placeholder="e.g. Piano lesson" autofocus></label>
+      <label>Category (optional)<select name="category"></select></label>
+      <label id="custom-category" hidden>New category<input name="customCategory" maxlength="40" placeholder="e.g. Music lessons"></label>
       <label class="checkbox"><input name="allDay" type="checkbox"> All-day event</label>
       <div class="field-grid">
         <label><span id="date-label">Date</span><input name="date" type="date" required></label>
@@ -77,8 +79,8 @@
         <button type="button" class="icon-button" data-close aria-label="Close time zone settings"></button>
       </div>
       <p>Used for Today and for displaying timed events. All-day events keep their date.</p>
-      <label>Time zone<input name="timeZone" list="zone-options" placeholder="e.g. America/Chicago" required autofocus></label>
-      <datalist id="zone-options"></datalist>
+      <label>Time zone<select name="timeZone" required autofocus></select></label>
+      <p class="muted">Most of Oregon uses Pacific Time. Most of Malheur County uses Mountain Time.</p>
       <p class="form-error" role="alert" hidden></p>
       <div class="dialog-actions">
         <button type="button" class="secondary" data-close>Cancel</button>

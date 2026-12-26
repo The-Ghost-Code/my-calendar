@@ -18,6 +18,9 @@ export function validateItem(item) {
   requireValue(typeof id === "string" && identifier.test(id), "Invalid item ID.");
   requireValue(typeof sourceApp === "string" && identifier.test(sourceApp), "Invalid source app.");
   requireValue(typeof title === "string" && title.trim() && title.length <= 120, "Invalid event title.");
+  const { category } = item;
+  requireValue(category === undefined || (typeof category === "string" && category.trim() && category.length <= 40), "Invalid category.");
+  const metadata = category === undefined ? {} : { category: category.trim() };
   requireValue(typeof sourceUrl === "string" && URL.canParse(sourceUrl)
     && ["http:", "https:"].includes(new URL(sourceUrl).protocol)
     && !new URL(sourceUrl).username && !new URL(sourceUrl).password, "Invalid source link.");
@@ -25,12 +28,12 @@ export function validateItem(item) {
   if (kind === "all-day") {
     requireValue(isDate(date), "Invalid all-day date.");
     requireValue(start === undefined && end === undefined && timeZone === undefined, "Unexpected timed fields.");
-    return { id, sourceApp, title, sourceUrl, kind, date };
+    return { id, sourceApp, title, sourceUrl, kind, date, ...metadata };
   }
   requireValue(date === undefined, "Unexpected all-day date.");
   requireValue(isInstant(start) && isInstant(end) && Date.parse(end) > Date.parse(start), "End must be after start.");
   requireValue(isZone(timeZone), "Invalid event time zone.");
-  return { id, sourceApp, title, sourceUrl, kind, start, end, timeZone };
+  return { id, sourceApp, title, sourceUrl, kind, start, end, timeZone, ...metadata };
 }
 
 export function readProjection(payload) {
@@ -45,7 +48,7 @@ export function calendarLink(baseUrl, date, view = "day") {
   const url = new URL(baseUrl);
   url.searchParams.delete("event");
   url.searchParams.set("date", date);
-  url.searchParams.set("view", view === "week" ? "week" : "day");
+  url.searchParams.set("view", ["week", "month"].includes(view) ? view : "day");
   return url.href;
 }
 

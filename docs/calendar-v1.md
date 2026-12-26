@@ -42,6 +42,7 @@ The projection is a read-only snapshot from source apps. Each snapshot is a JSON
 | --- | --- |
 | `id`, `sourceApp` | Each is 1–128 ASCII letters, digits, dots, underscores or hyphens and begins with a letter or digit. The pair identifies one dated occurrence. Preserve it when editing or rescheduling. Omit a removed occurrence from the next snapshot. The `my-calendar` source is reserved for family events. |
 | `title` | Nonblank text, up to 120 characters. |
+| `category` | Optional event label, up to 40 characters of nonblank text. The reader trims whitespace. Consumers can group or display it independently of the source app. |
 | `sourceUrl` | Absolute HTTPS or HTTP URL without embedded credentials. Provide a source-owned deep link to the record or occurrence. The app opens this URL when the user selects an external item. |
 | `kind: "all-day"`, `date` | Use a valid civil date in `YYYY-MM-DD` format. Omit `start`, `end`, and `timeZone`. |
 | `kind: "timed"`, `start`, `end`, `timeZone` | Use UTC timestamps with seconds and optional three-digit milliseconds, ending in `Z`. The end is exclusive and must be later than the start. Include the original named IANA time zone. Omit `date`. |

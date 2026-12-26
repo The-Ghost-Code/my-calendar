@@ -69,6 +69,15 @@ test("v1 accepts distinct source IDs and rejects broken or unsafe projections", 
   }
 });
 
+test("categories round-trip in both event kinds and remain optional", () => {
+  const items = [timed, allDay].map(item => ({ ...item, category: "  School  " }));
+  assert.deepEqual(readProjection({ version: 1, items }).items.map(item => item.category), ["School", "School"]);
+  assert.equal(readProjection({ version: 1, items: [allDay] }).items[0].category, undefined);
+  for (const category of [" ", "x".repeat(41), 42]) {
+    assert.throws(() => readProjection({ version: 1, items: [{ ...allDay, category }] }), /Invalid category/);
+  }
+});
+
 test("calendar links preserve the deployment path and selected date", () => {
   assert.equal(
     calendarLink("https://example.com/calendar/?event=123", "2026-01-01", "week"),
