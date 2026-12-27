@@ -1,7 +1,7 @@
 import {
   calendarLink, eventLink, eventsForDate, FAMILY_SOURCE, itemKey, readProjection,
 } from "./calendar-v1.js";
-import { calendarChores, calendarLists, createState, familyStorageKey, migrateState, useFamily } from "./lists-model.js";
+import { calendarChoreEvents, calendarLists, createState, familyStorageKey, migrateState, useFamily } from "./lists-model.js";
 import { config } from "./config.js";
 import {
   deviceZone, formatDate, formatTime, formatTimeRange, isDate, isZone, monthShift, shift, todayIn,
@@ -594,9 +594,7 @@ async function loadCompanions(anchor) {
       if (raw || roster) {
         companions = items.filter(item => item.sourceApp !== "my-lists");
         localLists = useFamily(raw ? migrateState(JSON.parse(raw)) : createState(), JSON.parse(roster));
-        const chores = calendarChores(localLists).map(({ id, title, date }) => ({
-          id: id.slice("my-lists:".length), sourceApp: "my-lists", title, date, kind: "all-day", sourceUrl: listsUrl,
-        }));
+        const chores = calendarChoreEvents(localLists, listsUrl);
         companions.push(...readProjection({ version: 1, items: chores }).items);
         scheduledForDate = date => calendarLists(localLists, date, listsUrl);
       }
